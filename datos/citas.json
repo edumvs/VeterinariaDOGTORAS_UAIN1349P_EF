@@ -8,21 +8,5 @@
     "fecha": "2026-12-28",
     "hora": "12:00",
     "consentimiento": true
-  },
-  {
-    "tipo": "compra",
-    "fechaRegistro": "2026-12-02T06:22:50.758Z",
-    "cliente": "Cliente Ejemplo",
-    "items": [
-      {
-        "item": 1,
-        "id": "P1",
-        "descripcion": "Consulta General Veterinaria",
-        "cantidad": 1,
-        "precio": 50,
-        "subtotal": 50
-      }
-    ],
-    "total": 50
   }
 ]
