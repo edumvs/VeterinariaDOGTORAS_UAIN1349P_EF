@@ -1,100 +1,159 @@
-const http = require('node:http');
+const express = require('express');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
+const app = express();
 const PUERTO = 3000;
 const CARPETA_PUBLICA = path.join(__dirname, 'publico');
 const ARCHIVO_CITAS = path.join(__dirname, 'datos', 'citas.json');
 
-const TIPOS = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.jpg': 'image/jpeg',
-  '.png': 'image/png',
-};
+const productos = [
+  { id: 'P1', descripcion: 'Consulta General Veterinaria', precio: 50 },
+  { id: 'P2', descripcion: 'Vacunación Canina/Felina', precio: 70 },
+  { id: 'P3', descripcion: 'Baño y Peluquería', precio: 60 },
+  { id: 'P4', descripcion: 'Desparasitación y Snack', precio: 25 }
+];
 
-// Función para escapar texto y evitar código malicioso
-function escapar(texto) {
-  return String(texto)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}
+let carritoCompras = [];
 
-function responder(res, codigo, titulo, mensaje) {
-  res.writeHead(codigo, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${titulo}</title></head><body><h1>${titulo}</h1><p>${mensaje}</p><p><a href="/">Volver al inicio</a></p></body></html>`);
-}
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(CARPETA_PUBLICA));
 
-// Servir archivos de la carpeta publico/
-async function servirArchivo(res, rutaUrl) {
+async function leerCitas() {
   try {
-    const relativa = rutaUrl === '/' ? 'index.html' : decodeURIComponent(rutaUrl);
-    const rutaArchivo = path.join(CARPETA_PUBLICA, relativa);
-    if (!rutaArchivo.startsWith(CARPETA_PUBLICA + path.sep)) {
-      return responder(res, 403, 'Acceso no permitido', 'Ruta no válida.');
-    }
-    const contenido = await fs.readFile(rutaArchivo);
-    const tipo = TIPOS[path.extname(rutaArchivo)] || 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': tipo });
-    res.end(contenido);
+    const raw = await fs.readFile(ARCHIVO_CITAS, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    responder(res, 404, 'No encontrado', 'La página solicitada no existe.');
+    return [];
   }
 }
 
-// Leer datos del formulario que envía el cliente
-function leerFormulario(req) {
-  return new Promise((resolve, reject) => {
-    let cuerpo = '';
-    req.on('data', (trozo) => {
-      cuerpo += trozo;
-      if (cuerpo.length > 10000) req.destroy();
-    });
-    req.on('end', () => resolve(new URLSearchParams(cuerpo)));
-    req.on('error', reject);
-  });
-}
-
-// Guardar la cita en datos/citas.json
-async function guardarCita(cita) {
-  let citas = [];
-  try {
-    citas = JSON.parse(await fs.readFile(ARCHIVO_CITAS, 'utf8'));
-  } catch {}
-  citas.push(cita);
+async function guardarCitas(citas) {
   await fs.mkdir(path.dirname(ARCHIVO_CITAS), { recursive: true });
-  await fs.writeFile(ARCHIVO_CITAS, JSON.stringify(citas, null, 2));
+  await fs.writeFile(ARCHIVO_CITAS, JSON.stringify(citas, null, 2), 'utf-8');
 }
 
-const servidor = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
-
-  // Cuando el usuario envíe el formulario por POST a /citas
-  if (req.method === 'POST' && url.pathname === '/citas') {
-    const datos = await leerFormulario(req);
-    const cita = {
-      dueño: escapar(datos.get('dueño') || ''),
-      celular: escapar(datos.get('celular') || ''),
-      mascota: escapar(datos.get('mascota') || ''),
-      servicio: escapar(datos.get('servicio') || ''),
-      fecha: escapar(datos.get('fecha') || ''),
-      hora: escapar(datos.get('hora') || ''),
-      consentimiento: datos.get('consentimiento') === 'on',
-      recibido: new Date().toISOString(),
-    };
-    await guardarCita(cita);
-    return responder(res, 201, '¡Cita Registrada!', `Gracias ${cita.dueño}, hemos agendado el turno para ${cita.mascota}. Te contactaremos pronto.`);
-  }
-
-  if (req.method === 'GET') {
-    return servirArchivo(res, url.pathname);
-  }
-
-  responder(res, 405, 'Método no permitido', 'Solo se permite GET y POST.');
+app.get('/compra', (req, res) => {
+  res.sendFile(path.join(CARPETA_PUBLICA, 'compra.html'));
 });
 
-servidor.listen(PUERTO, () => {
-  console.log(`Servidor de la veterinaria activo en http://localhost:${PUERTO}`);
+app.get('/api/productos', (req, res) => {
+  res.status(200).json(productos);
+});
+
+app.get('/api/compras', (req, res) => {
+  const total = carritoCompras.reduce(
+    (acc, item) => acc + Number(item.cantidad) * Number(item.precio),
+    0
+  );
+  res.status(200).json({ items: carritoCompras, total });
+});
+
+app.post('/api/compras', (req, res) => {
+  const { id, cantidad } = req.body || {};
+  const cantNum = Number(cantidad);
+  const prod = productos.find((p) => p.id === id);
+
+  if (!prod || !Number.isFinite(cantNum) || cantNum <= 0) {
+    return res.status(400).json({ error: 'Datos inválidos: verifique código y cantidad mayor a 0.' });
+  }
+
+  const subtotal = Number((cantNum * prod.precio).toFixed(2));
+  const nuevoItem = {
+    item: carritoCompras.length + 1,
+    id: prod.id,
+    descripcion: prod.descripcion,
+    cantidad: cantNum,
+    precio: prod.precio,
+    subtotal
+  };
+  carritoCompras.push(nuevoItem);
+  return res.status(201).json(nuevoItem);
+});
+
+app.delete('/api/compras', (req, res) => {
+  carritoCompras = [];
+  return res.status(200).json({ mensaje: 'Carrito vaciado.', items: [], total: 0 });
+});
+
+app.post('/api/compras/confirmar', async (req, res) => {
+  if (!Array.isArray(carritoCompras) || carritoCompras.length === 0) {
+    return res.status(400).json({ error: 'El carrito está vacío; añade al menos un ítem.' });
+  }
+
+  const total = Number(
+    carritoCompras
+      .reduce((acc, item) => acc + Number(item.cantidad) * Number(item.precio), 0)
+      .toFixed(2)
+  );
+
+  const registroCompra = {
+    tipo: 'compra',
+    fechaRegistro: new Date().toISOString(),
+    cliente: req.body && req.body.cliente ? String(req.body.cliente) : 'Cliente Ejemplo',
+    items: [...carritoCompras],
+    total
+  };
+
+  const registros = await leerCitas();
+  registros.push(registroCompra);
+  await guardarCitas(registros);
+
+  carritoCompras = [];
+  return res.status(201).json(registroCompra);
+});
+
+app.get('/api/citas', async (req, res) => {
+  const citas = await leerCitas();
+  res.status(200).json(citas);
+});
+
+app.get('/api/citas/:id', async (req, res) => {
+  const citas = await leerCitas();
+  const encontrada = citas.find((c) => String(c.id) === String(req.params.id));
+  if (!encontrada) {
+    return res.status(404).json({ error: 'Cita no encontrada.' });
+  }
+  return res.status(200).json(encontrada);
+});
+
+app.post('/api/citas', async (req, res) => {
+  const body = req.body || {};
+  const duenoValor = body.dueno ?? body['dueño'] ?? '';
+  const { celular, mascota, servicio, fecha, hora, consentimiento } = body;
+
+  if (!duenoValor || !celular || !mascota || !servicio || !fecha || !hora || consentimiento !== true) {
+    return res.status(400).json({
+      error: 'Faltan campos obligatorios o debe aceptar el consentimiento de privacidad (Ley N.° 29733).'
+    });
+  }
+
+  const citas = await leerCitas();
+  const nuevaCita = {
+    id: citas.length + 1,
+    dueno: String(duenoValor).trim(),
+    celular: String(celular).trim(),
+    mascota: String(mascota).trim(),
+    servicio: String(servicio).trim(),
+    fecha: String(fecha).trim(),
+    hora: String(hora).trim(),
+    consentimiento: true
+  };
+
+  citas.push(nuevaCita);
+  await guardarCitas(citas);
+  return res.status(201).json(nuevaCita);
+});
+
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: 'Recurso no encontrado.' });
+  }
+  return res.status(404).sendFile(path.join(CARPETA_PUBLICA, '404.html'));
+});
+
+app.listen(PUERTO, () => {
+  console.log(`Servidor DOGTORAS activo en http://localhost:${PUERTO}`);
 });

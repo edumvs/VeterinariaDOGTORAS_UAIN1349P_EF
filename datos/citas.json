@@ -1,32 +1,28 @@
 [
   {
-    "dueño": "Eduardo",
-    "celular": "993017076",
-    "mascota": "Mika",
+    "id": 1,
+    "dueno": "Monica",
+    "celular": "991430081",
+    "mascota": "Orejitas",
     "servicio": "Consulta General",
-    "fecha": "2026-11-19",
-    "hora": "11:11",
-    "consentimiento": true,
-    "recibido": "2026-11-11T15:25:17.745Z"
+    "fecha": "2026-12-28",
+    "hora": "12:00",
+    "consentimiento": true
   },
   {
-    "dueño": "Giuliana",
-    "celular": "900000000",
-    "mascota": "Misha",
-    "servicio": "Baño y Peluquería",
-    "fecha": "2026-11-20",
-    "hora": "16:00",
-    "consentimiento": true,
-    "recibido": "2026-11-18T04:11:12.847Z"
-  },
-  {
-    "dueño": "Alessandra",
-    "celular": "922345067",
-    "mascota": "Nala",
-    "servicio": "Vacunación",
-    "fecha": "2026-11-23",
-    "hora": "10:00",
-    "consentimiento": true,
-    "recibido": "2026-11-18T04:15:07.347Z"
+    "tipo": "compra",
+    "fechaRegistro": "2026-12-02T06:22:50.758Z",
+    "cliente": "Cliente Ejemplo",
+    "items": [
+      {
+        "item": 1,
+        "id": "P1",
+        "descripcion": "Consulta General Veterinaria",
+        "cantidad": 1,
+        "precio": 50,
+        "subtotal": 50
+      }
+    ],
+    "total": 50
   }
 ]
