@@ -8,5 +8,15 @@
     "fecha": "2026-12-28",
     "hora": "12:00",
     "consentimiento": true
+  },
+  {
+    "id": 2,
+    "dueno": "Eduardo",
+    "celular": "993017076",
+    "mascota": "Mika",
+    "servicio": "Baño y Peluquería",
+    "fecha": "2026-12-14",
+    "hora": "17:00",
+    "consentimiento": true
   }
 ]
